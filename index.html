@@ -241,7 +241,7 @@ nav.filter .chip:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 </div>
 <script>
 (function(){
-var DATES=[{"d": "2026-09-22", "label": "2026年9月22日 練習"},{"d": "2026-10-17", "label": "2026年10月17日 安江杯"},{"d": "2026-11-01", "label": "2026年11月1日 那須"},{"d": "2026-11-15", "label": "2026年11月15日 都大会"},{"d": "2026-11-23", "label": "2026年11月23日 個人戦"},{"d": "2026-12-02", "label": "2026年12月2日 練習"}];
+var DATES=[{"d": "2026-09-22", "label": "2026年9月22日 練習"},{"d": "2026-10-17", "label": "2026年10月17日 安江杯"},{"d": "2026-11-01", "label": "2026年11月1日 那須"},{"d": "2026-11-15", "label": "2026年11月15日 都大会"},{"d": "2026-11-23", "label": "2026年11月23日 個人戦"},{"d": "2026-12-02", "label": "2026年12月2日 練習"},{"d": "2026-12-14", "label": "2026年12月14日 団体戦"}];
 var SALT="JaxLRglB0AhO5vI/qTEz5w==",CIV="o8zxTpiEYIvWvl7U",CHK="Yv+g6IMN0gLKQkZ+/QHz0Yd0csCfOlp5",ITER=600000,KS="ffire-key-v2",DS="ffire-date";
 var KEY=null;
 function d64(s){var r=atob(s),u=new Uint8Array(r.length);for(var i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u;}
@@ -344,10 +344,16 @@ async function pvPlay(c){
   var th=c.querySelector('.vthumb'),msg=document.createElement('div');msg.className='pvmsg';msg.textContent='読み込み中…';th.appendChild(msg);
   c.querySelector('.vplay').hidden=true;c.scrollIntoView({block:'nearest'});
   var ctl=new AbortController();c._ctl=ctl;
-  try{var res=await fetch(c.dataset.v,{signal:ctl.signal});if(!res.ok)throw new Error(res.status);
-    var tot=+res.headers.get('Content-Length')||0,got=0,parts=[],rd=res.body.getReader();
-    for(;;){var r=await rd.read();if(r.done)break;parts.push(r.value);got+=r.value.length;
-      if(tot)msg.textContent='読み込み中… '+Math.min(99,Math.floor(got*100/tot))+'%';}
+  try{var got=0,parts=[],CH=9000000;
+    async function pull(u){var res=await fetch(u,{signal:ctl.signal});if(!res.ok)return -1;
+      var tot=+res.headers.get('Content-Length')||0,n=0,rd=res.body.getReader();
+      for(;;){var r=await rd.read();if(r.done)break;parts.push(r.value);got+=r.value.length;n+=r.value.length;
+        msg.textContent='読み込み中… '+(tot&&!split?Math.min(99,Math.floor(n*100/tot))+'%':(got/1e6).toFixed(1)+'MB');}
+      return n;}
+    /* 大きな動画は 01.bin.0, 01.bin.1 … に分けて置いてある（GitHubのアップロード上限対策） */
+    var split=true,k=0,n;
+    for(;;){n=await pull(c.dataset.v+'.'+k);if(n<0)break;k++;if(n<CH)break;}
+    if(k===0){split=false;if(await pull(c.dataset.v)<0)throw new Error('404');}
     var buf=new Uint8Array(got),o=0;parts.forEach(function(x){buf.set(x,o);o+=x.length;});parts=null;
     msg.textContent='準備中…';
     var p=await crypto.subtle.decrypt({name:"AES-GCM",iv:buf.slice(0,12)},KEY,buf.subarray(12));buf=null;
